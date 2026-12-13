@@ -1,0 +1,24 @@
+# NexbitSend (Swift): every push to main is built and tested on macOS, for macOS and iOS. When that passes and
+# NexbitSend.version has no tag yet, the version is tagged, which is what Swift Package Manager installs.
+# Edit in Nexbit's main repository (sdks/mobile/swift/.github/workflows/release.yml).
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build-and-tag:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0 }
+      - run: swift build
+      - run: swift test
+      - name: iOS build
+        run: xcodebuild -scheme NexbitSend -destination 'generic/platform=iOS' build CODE_SIGNING_ALLOWED=NO
+      - name: Tag the version
+        run: |
+          V=$(sed -n 's/.*public static let version = "\(.*\)".*/\1/p' Sources/NexbitSend/NexbitSend.swift)
+          if git rev-parse -q --verify "refs/tags/$V" >/dev/null; then echo "$V already tagged"; exit 0; fi
+          git tag "$V" && git push origin "refs/tags/$V"
